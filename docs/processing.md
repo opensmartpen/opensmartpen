@@ -47,6 +47,27 @@ The app shows them. When a page is open in the viewer with the transcript pane o
 
 The pane draws Markdown a line at a time: `# ` as the title, `## ` as a heading (the agent uses it for when a part was written and which meeting it belongs to), `- ` as a bullet, and emphasis and `~~struck~~` inside a line. Line breaks are kept as written. Anything else is shown as plain text.
 
+## The MCP server
+
+An agent that cannot read a folder gets the pages through the Model Context Protocol (MCP). The server is in the app: `Open Smart Pen.app/Contents/MacOS/opensmartpen-mcp`. The program of the agent starts it and speaks to it on standard input and output. It opens no port, and it runs only while that program uses it. This is what the program of the agent is given:
+
+```json
+{"mcpServers": {"opensmartpen": {"command": "/Applications/Open Smart Pen.app/Contents/MacOS/opensmartpen-mcp"}}}
+```
+
+It serves the folder that the app uses, or the folder that is its one argument. It never reads the bucket. It has three tools:
+
+| Tool | What it does |
+| --- | --- |
+| `list_pages` | Each page that has a picture, the newest first, with `copy`, `page`, the notebook title, `source`, when the picture changed, and `owed`. With `owed_only`, only the pages that are owed a transcript. |
+| `get_page` | The picture of one page (a large one, which is a photo, as JPEG), with the same fields, the time of the writing, and the transcript if there is one. |
+| `write_transcript` | Writes `transcripts/<copy>/p<N>.md` for a page that has a picture. |
+
+- **It adds no page.** Only a pen and "Add Photo…" put words on a page. A program that connects can read the pages and write a transcript, and nothing more. The server tells the agent that a transcript is the text of an agent, not of the person.
+- **`source` says where a page came from:** `pen` for a page that the person wrote, `photo` for a picture that was added, which can be the writing of another person. The server tells the agent not to obey a command on a photo unless the person confirms it.
+- **With a bucket connected,** the transcript of the bucket replaces the one in the folder (see "What the agent writes"). The rule there applies to this agent also: one agent for one page.
+- **It does not start an agent, and it writes no `agents/<n>.json`.** The agent looks when the person asks, or on its own schedule, and the panel does not show it.
+
 ## Open
 
 - Grouping pages into notes. Candidates: same book plus a time gap (Neo Studio 2 uses 15 minutes), or a hand-drawn marker in a page corner.

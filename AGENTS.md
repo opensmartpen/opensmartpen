@@ -8,7 +8,7 @@ The app captures strokes, keeps them in `~/OpenSmartPen`, and uploads each page 
 
 The app can also report to its makers how it is used and what goes wrong (telemetry), never what was written. `docs/telemetry.md` is the one place that says when it is on, what the first window does and what is sent. What that window says must be true: do not add a sentence about how the data is sent or kept that the code or a contract does not back.
 
-Do not add these back to the app: transcription, actions, agents, calls to an agent platform, git. Transcription happens on the other side of the bucket. The app only shows the result: the viewer fetches `transcripts/<copy>/p<N>.md` for the page on screen.
+Do not add these back to the app: transcription, actions, agents, calls to an agent platform, git. Transcription happens on the other side of the bucket. The bundle also holds `opensmartpen-mcp`, a server that gives an agent the pages of the folder and takes its transcripts (`docs/processing.md`). It must stay without a tool that adds or changes a page. The app only shows the result: the viewer fetches `transcripts/<copy>/p<N>.md` for the page on screen.
 
 ## The contract with the other side
 

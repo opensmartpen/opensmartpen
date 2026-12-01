@@ -97,6 +97,8 @@ The agent reads the setup text, writes its name beside your pages, and transcrib
 
 The app never starts an agent. Your agent decides when it runs.
 
+An agent that cannot read a folder on your Mac, for example a chat app, can get the pages through MCP. [`docs/processing.md`](docs/processing.md#the-mcp-server) has the configuration.
+
 ## Where your pages go
 
 All files are in `~/OpenSmartPen`, outside the app. You can delete the app and install it again, and no page is lost.

@@ -87,7 +87,8 @@ else
   if [ -t 0 ]; then
     printf 'Press Return once you have allowed it, and the agent will take over: '
     read -r _
-    pkill -f "$DEST/Contents/MacOS/opensmartpen" 2>/dev/null || true
+    # To the end of the name: `opensmartpen-mcp` is beside it, and an agent may be using it.
+    pkill -f "$DEST/Contents/MacOS/opensmartpen\$" 2>/dev/null || true
     sleep 1
     launchctl bootstrap "gui/$UID_" "$PLIST"
     echo "started $LABEL"
@@ -95,7 +96,7 @@ else
     echo
     echo "Not started, because this is not a terminal and the prompt needs a person. Once you have"
     echo "allowed it, hand over to the agent with:"
-    echo "    pkill -f \"$DEST/Contents/MacOS/opensmartpen\""
+    echo "    pkill -f \"$DEST/Contents/MacOS/opensmartpen\\\$\""
     echo "    launchctl bootstrap gui/$UID_ \"$PLIST\""
   fi
 fi
