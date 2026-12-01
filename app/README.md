@@ -210,10 +210,11 @@ The app reports how it is used and what goes wrong, with the OpenTelemetry SDK, 
 
 ## Layout
 
-Four layers, each unable to reach the one above it.
+The layers, each unable to reach the one above it.
 
 - `Sources/OpenSmartPenCore` — no SDK dependency, no AppKit, fully unit-tested: models and JSONL serialisation, `StrokeAssembler` (dots → strokes), `RawStore` (append-only files), `QuietTracker` (what is pending and when it publishes), `Notebook`/`PageNaming` (how a page is described to a person), `S3Client` and `SigV4` (put a file in a bucket, with no AWS SDK), `PagePictures` (the PNG of each page, kept in the folder), `S3Sync` (what has been uploaded and what has not), `SyncCoordinator` (write, track, upload, back off, notify), `Config`, notifiers, `Telemetry` (what the app reports, with no SDK behind it), `TelemetryPlan` (where it goes), `CrashReport` (a crash, read from the report macOS wrote).
 - `Sources/OpenSmartPenUI` — every window and view, and no SDK: `PanelModel` (one observable snapshot fed by the existing `onChange` closures), `StatusPanel` (SwiftUI), `StatusIcon` (the pencil and its states), `Viewer`, the pinned and menubar panels, the settings window. `PenLink` is the whole of what it knows about a pen — a protocol of plain values, so the layer builds and runs with no pen and no SDK linked in.
 - `Sources/OpenSmartPen` — the app: `PenSession` (NISDK3 delegates, connection and drain state machine, and the only conformance to `PenLink`), `SDKMapping`, `AppDelegate` (status item and popover), `UserNotifier`, `OTelTelemetry` (the OpenTelemetry SDK, and the only file that imports it).
+- `Sources/OpenSmartPenMCP` — the `opensmartpen-mcp` executable, which `scripts/make-app.sh` puts in the bundle beside the app. It reads lines and writes the answers of `MCPServer`, which is in `OpenSmartPenCore`. `../docs/processing.md` says what it gives an agent. To try it on a folder: `.build/debug/opensmartpen-mcp <folder>`.
 - `Sources/OpenSmartPenDesign` + `Sources/OpenSmartPenDesignApp` — the design window and its fixtures, and the `opensmartpen-design` executable that opens it. Nothing else imports these, so none of it ships.
 - `Tests/OpenSmartPenCoreTests` — the bucket is a dictionary in these, so the suite needs no network. `S3Tests` checks the signing against the worked example in the AWS documentation, and has one test that writes to a real bucket when `OPENSMARTPEN_TEST_S3_BUCKET` (and `_KEY_ID`, `_SECRET`, optionally `_REGION` and `_ENDPOINT`) are set.

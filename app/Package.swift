@@ -1,11 +1,12 @@
 // swift-tools-version:5.9
 import PackageDescription
 
-// Four layers, each one unable to reach the one above it — which is the point.
+// The layers, each one unable to reach the one above it — which is the point.
 //
 //   OpenSmartPenCore    the domain: strokes, books, pens, git. Foundation only.
 //   OpenSmartPenUI      every window and view. Knows the domain, knows nothing of the pen SDK.
 //   OpenSmartPen        the app: the pen SDK, the wiring, the menubar.
+//   OpenSmartPenMCP     the pages for an agent that speaks MCP. The domain only: no pen, no window.
 //   OpenSmartPenDesign  fixtures and the design window. Nothing else can import it, so none of it
 //                     can end up in the shipped app by accident.
 let package = Package(
@@ -13,6 +14,7 @@ let package = Package(
     platforms: [.macOS(.v13)],
     products: [
         .executable(name: "opensmartpen", targets: ["OpenSmartPen"]),
+        .executable(name: "opensmartpen-mcp", targets: ["OpenSmartPenMCP"]),
         .executable(name: "opensmartpen-design", targets: ["OpenSmartPenDesignApp"]),
         .library(name: "OpenSmartPenCore", targets: ["OpenSmartPenCore"]),
     ],
@@ -48,6 +50,11 @@ let package = Package(
                 .product(name: "PersistenceExporter", package: "opentelemetry-swift"),
             ],
             path: "Sources/OpenSmartPen"
+        ),
+        .executableTarget(
+            name: "OpenSmartPenMCP",
+            dependencies: ["OpenSmartPenCore"],
+            path: "Sources/OpenSmartPenMCP"
         ),
         // A library rather than only an executable: fixtures a test target can also reach.
         .target(
