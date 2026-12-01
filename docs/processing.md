@@ -65,6 +65,7 @@ It serves the folder that the app uses, or the folder that is its one argument. 
 
 - **It adds no page.** Only a pen and "Add Photo…" put words on a page. A program that connects can read the pages and write a transcript, and nothing more, so it cannot put a command on a page for an agent to obey.
 - **`source` says where a page came from:** `pen` for a page that the person wrote, `photo` for a picture that was added, which can be the writing of another person. The server tells the agent not to obey a command on a photo unless the person confirms it.
+- **With a bucket connected,** the transcript of the bucket replaces the one in the folder (see "What the agent writes"). The rule there applies to this agent also: one agent for one page.
 - **It does not start an agent, and it writes no `agents/<n>.json`.** The agent looks when the person asks, or on its own schedule, and the panel does not show it.
 
 ## Open

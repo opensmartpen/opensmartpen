@@ -33,10 +33,27 @@ public final class MCPServer {
 
     /// The answer to one message, or nil when the message asks for none.
     public func answer(to line: Data) -> Data? {
-        guard let message = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
-              let method = message["method"] as? String else {
-            return Self.encode(["jsonrpc": "2.0", "id": NSNull(),
-                                "error": ["code": -32700, "message": "not a JSON-RPC request"]])
+        guard let json = try? JSONSerialization.jsonObject(with: line) else {
+            return Self.encode(Self.refusal(-32700, "not JSON"))
+        }
+        // Several messages can come as one list. Their answers go back as one list.
+        if let batch = json as? [Any] {
+            let replies = batch.compactMap(reply)
+            return replies.isEmpty ? nil : Self.encode(replies)
+        }
+        return reply(to: json).map(Self.encode)
+    }
+
+    private static func refusal(_ code: Int, _ message: String) -> [String: Any] {
+        ["jsonrpc": "2.0", "id": NSNull(), "error": ["code": code, "message": message] as [String: Any]]
+    }
+
+    private func reply(to json: Any) -> [String: Any]? {
+        guard let message = json as? [String: Any] else { return Self.refusal(-32600, "not a request") }
+        guard let method = message["method"] as? String else {
+            // An answer from the client: this server asks nothing, and says nothing back.
+            if message["result"] != nil || message["error"] != nil { return nil }
+            return Self.refusal(-32600, "not a request")
         }
         // A message with no id is a notification, and gets no answer.
         guard let id = message["id"] else { return nil }
@@ -61,7 +78,7 @@ public final class MCPServer {
         default:
             reply["error"] = ["code": -32601, "message": "method not found: \(method)"] as [String: Any]
         }
-        return Self.encode(reply)
+        return reply
     }
 
     // MARK: - Tools
@@ -154,30 +171,35 @@ public final class MCPServer {
     private func pages() -> [Page] {
         let books = root.appendingPathComponent("books")
         return Self.names(in: books).flatMap { copy -> [Page] in
-            Self.names(in: books.appendingPathComponent(copy).appendingPathComponent("pages")).compactMap { file in
+            guard let folder = BookFolder(name: copy) else { return [] }
+            let book = record(of: folder)
+            return Self.names(in: books.appendingPathComponent(copy).appendingPathComponent("pages")).compactMap { file in
                 guard file.hasPrefix("p"), file.hasSuffix(".png"), let number = Int(file.dropFirst().dropLast(4))
                 else { return nil }
-                return page(copy: copy, number: number)
+                return page(folder: folder, book: book, number: number)
             }
         }
     }
 
-    private func page(_ arguments: [String: Any]) -> Page? {
-        guard let copy = arguments["copy"] as? String, let number = arguments["page"] as? Int else { return nil }
-        return page(copy: copy, number: number)
+    private func record(of folder: BookFolder) -> BookRecord? {
+        (try? Data(contentsOf: root.appendingPathComponent(folder.recordPath)))
+            .flatMap { BookRecord(folder: folder, json: $0) }
     }
 
-    /// Nil unless the folder holds a picture of this page. That check is also what keeps the name
-    /// of a copy from being a path to somewhere else.
-    private func page(copy: String, number: Int) -> Page? {
-        guard !copy.contains("/"), let folder = BookFolder(name: copy),
-              let id = PageID(surface: folder.surface, page: number) else { return nil }
+    private func page(_ arguments: [String: Any]) -> Page? {
+        guard let copy = arguments["copy"] as? String, let number = arguments["page"] as? Int else { return nil }
+        // The name of a copy comes from the agent and becomes part of a path, so it is one name.
+        guard !copy.contains("/"), let folder = BookFolder(name: copy) else { return nil }
+        return page(folder: folder, book: record(of: folder), number: number)
+    }
+
+    /// Nil unless the folder holds a picture of this page.
+    private func page(folder: BookFolder, book: BookRecord?, number: Int) -> Page? {
+        guard let id = PageID(surface: folder.surface, page: number) else { return nil }
         let ref = PageRef(folder: folder, page: id)
-        guard let changed = Self.modified(root.appendingPathComponent(PagePictures.imagePath(for: ref)))
+        guard let changed = PagePictures.modified(root.appendingPathComponent(PagePictures.imagePath(for: ref)))
         else { return nil }
-        let book = (try? Data(contentsOf: root.appendingPathComponent(folder.recordPath)))
-            .flatMap { BookRecord(folder: folder, json: $0) }
-        let written = Self.modified(transcript(of: ref))
+        let written = PagePictures.modified(transcript(of: ref))
         return Page(ref: ref, book: book, changed: changed, owed: written.map { $0 < changed } ?? true)
     }
 
@@ -208,13 +230,8 @@ public final class MCPServer {
         if let first = strokes.first?.start, let last = strokes.map(\.end).max() {
             return ["written_from": Self.time(ms: first), "written_to": Self.time(ms: last)]
         }
-        for line in (try? String(contentsOf: raw, encoding: .utf8))?.split(separator: "\n") ?? [] {
-            guard let obj = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
-                  obj["t"] as? String == "image", let ms = obj["taken"] as? Int ?? obj["added"] as? Int
-            else { continue }
-            return ["taken": Self.time(ms: ms)]
-        }
-        return [:]
+        let photo = PhotoPages.line(of: ref, root: root)
+        return (photo?["taken"] as? Int ?? photo?["added"] as? Int).map { ["taken": Self.time(ms: $0)] } ?? [:]
     }
 
     // MARK: - Small things
@@ -223,11 +240,9 @@ public final class MCPServer {
         (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
     }
 
-    private static func modified(_ url: URL) -> Date? {
-        try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date
-    }
+    private static let format = ISO8601DateFormatter()
 
-    private static func time(_ date: Date) -> String { ISO8601DateFormatter().string(from: date) }
+    private static func time(_ date: Date) -> String { format.string(from: date) }
 
     private static func time(ms: Int) -> String { time(Date(timeIntervalSince1970: Double(ms) / 1000)) }
 

@@ -53,14 +53,20 @@ public enum PhotoPages {
 
     /// The picture a page was filed with, when the page is a photo. Nil for a page of strokes.
     public static func image(of ref: PageRef, root: URL) -> URL? {
-        let raw = root.appendingPathComponent(ref.rawRelativePath)
-        guard let text = try? String(contentsOf: raw, encoding: .utf8) else { return nil }
+        guard let file = line(of: ref, root: root)?["file"] as? String,
+              // A name, never a path: the picture is beside the file that names it.
+              !file.contains("/"), !file.hasPrefix(".") else { return nil }
+        return root.appendingPathComponent(ref.rawRelativePath).deletingLastPathComponent().appendingPathComponent(file)
+    }
+
+    /// The line that names the picture of a photo, with `file`, `added` and `taken`. Nil for a
+    /// page of strokes.
+    static func line(of ref: PageRef, root: URL) -> [String: Any]? {
+        guard let text = try? String(contentsOf: root.appendingPathComponent(ref.rawRelativePath), encoding: .utf8)
+        else { return nil }
         for line in text.split(separator: "\n") {
-            guard let obj = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
-                  obj["t"] as? String == "image", let file = obj["file"] as? String,
-                  // A name, never a path: the picture is beside the file that names it.
-                  !file.contains("/"), !file.hasPrefix(".") else { continue }
-            return raw.deletingLastPathComponent().appendingPathComponent(file)
+            if let obj = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+               obj["t"] as? String == "image" { return obj }
         }
         return nil
     }

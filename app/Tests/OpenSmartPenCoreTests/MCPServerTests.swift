@@ -50,6 +50,11 @@ final class MCPServerTests: XCTestCase {
         let tools = try XCTUnwrap((ask("tools/list")["result"] as? [String: Any])?["tools"] as? [[String: Any]])
         XCTAssertEqual(tools.compactMap { $0["name"] as? String }, ["list_pages", "get_page", "write_transcript"])
         XCTAssertNotNil(try ask("pages/add")["error"], "nothing here adds a page")
+
+        let batch = Data(#"[{"jsonrpc":"2.0","id":1,"method":"ping"},{"jsonrpc":"2.0","method":"notifications/initialized"}]"#.utf8)
+        let replies = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(server.answer(to: batch))) as? [[String: Any]])
+        XCTAssertEqual(replies.count, 1, "a list is answered as a list, and a notification in it is not")
+        XCTAssertNil(server.answer(to: Data(#"{"jsonrpc":"2.0","id":7,"result":{}}"#.utf8)), "an answer gets no answer")
     }
 
     func testAPageIsOwedUntilItsTranscriptIsWritten() throws {

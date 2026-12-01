@@ -105,7 +105,7 @@ public final class PagePictures: Publishing {
         return picture < strokes
     }
 
-    private static func modified(_ url: URL) -> Date? {
+    static func modified(_ url: URL) -> Date? {
         try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date
     }
 
