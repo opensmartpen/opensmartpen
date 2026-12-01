@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import OpenSmartPenCore
 
 // `opensmartpen-mcp [folder]`: the pages of the notes folder for an agent, over standard input
@@ -18,9 +19,27 @@ if let given = CommandLine.arguments.dropFirst().first {
         exit(1)
     }
 }
+// No pages and no folder are not the same thing, and an agent must not report the second as the first.
+var isFolder: ObjCBool = false
+guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isFolder), isFolder.boolValue else {
+    FileHandle.standardError.write(Data("opensmartpen-mcp: there is no folder \(folder.path)\n".utf8))
+    exit(1)
+}
+
+/// A large picture is a photo, and goes as JPEG. A page of ink is small, and goes as it is.
+func compact(_ png: Data) -> (data: Data, mimeType: String) {
+    let out = NSMutableData()
+    guard png.count > 500_000,
+          let source = CGImageSourceCreateWithData(png as CFData, nil),
+          let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+          let jpeg = CGImageDestinationCreateWithData(out, "public.jpeg" as CFString, 1, nil) else { return (png, "image/png") }
+    CGImageDestinationAddImage(jpeg, image, [kCGImageDestinationLossyCompressionQuality: 0.8] as CFDictionary)
+    return CGImageDestinationFinalize(jpeg) ? (out as Data, "image/jpeg") : (png, "image/png")
+}
+
 // Inside the app bundle, the version is the app's.
 let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
-let server = MCPServer(root: folder, version: version)
+let server = MCPServer(root: folder, version: version, compact: compact)
 
 while let line = readLine() {
     let message = line.trimmingCharacters(in: .whitespaces.union(.controlCharacters))

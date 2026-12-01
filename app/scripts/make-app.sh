@@ -16,12 +16,13 @@ set -o pipefail
 # The app, and the server that gives its pages to an agent (docs/processing.md).
 PRODUCTS=(opensmartpen opensmartpen-mcp)
 for product in "${PRODUCTS[@]}"; do
-  swift build -c release --product "$product" 2>&1 | grep -E "error|Build complete" || {
-    status=$?
-    # grep exits 1 when the build printed neither; only a build failure is fatal.
-    [ "${PIPESTATUS[0]}" -eq 0 ] || { echo "build failed" >&2; exit 1; }
-    [ "$status" -le 1 ] || exit "$status"
-  }
+  set +e
+  swift build -c release --product "$product" 2>&1 | grep -E "error|Build complete"
+  status=("${PIPESTATUS[@]}")
+  set -e
+  [ "${status[0]}" -eq 0 ] || { echo "build failed" >&2; exit 1; }
+  # grep exits 1 when the build printed neither line; that is not a failure.
+  [ "${status[1]}" -le 1 ] || exit "${status[1]}"
   [ -x ".build/release/$product" ] || { echo "build failed: .build/release/$product missing" >&2; exit 1; }
 done
 
